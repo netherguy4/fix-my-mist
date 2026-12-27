@@ -56,7 +56,7 @@
 - Архив: `dist/fix-my-mist-firefox.zip`
 - Распространение: на этом сайте (On this site)
 - Платформа: только Firefox для компьютера
-- Генераторы, минификаторы, сборщики кода: нет
+- Генераторы и сборщики кода: да, приложить архив исходников (`git archive --format=zip -o source.zip HEAD`). Скрипт сборки создаёт часть файлов
 - Адрес (slug): `fix-my-mist`
 - Категория: Games & Entertainment
 - Лицензия: All Rights Reserved
