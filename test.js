@@ -1,16 +1,12 @@
 // Проверки набора: node test.js
-// Скрипт исполняется в песочнице целиком, как его увидит Tampermonkey.
+// Скрипт исполняется в песочнице целиком, как в странице игры.
 // Значения приезжают из песочницы vm: у них свои прототипы, поэтому
 // сравнение нестрогое.
 const assert = require("node:assert");
 const fs = require("node:fs");
 const vm = require("node:vm");
 
-const script = fs.readFileSync("fix-my-mist.user.js", "utf8");
-assert.ok(script.startsWith("// ==UserScript=="), "шапка userscript должна быть первой строкой");
-for (const tag of ["@version", "@updateURL", "@downloadURL", "@match"]) {
-  assert.ok(script.includes(tag), `в шапке нет ${tag}`);
-}
+const script = fs.readFileSync("extension/fix-my-mist.js", "utf8");
 
 // Клиент игры в песочнице: MOD.pages рисует страницы, C.post отдаёт по
 // двенадцать записей, C.run кладёт пакет в C.PR. rendered — экран уже нарисован
@@ -20,7 +16,6 @@ function game({ rendered = false, store, intf, settings = {} } = {}) {
   const delays = [];
   const ticks = [];
   const posted = [];
-  const menu = [];
   const saved = Object.assign({ "fix-my-mist-pages-mult": "5", "fix-my-mist:swap-kits": "off" }, store, settings);
   const loader = { style: { display: "none" } };
   const serverPage = (n) => ({
@@ -49,12 +44,10 @@ function game({ rendered = false, store, intf, settings = {} } = {}) {
     clearTimeout() {},
     setInterval: (fn) => ticks.push(fn),
     clearInterval() {},
-    GM_registerMenuCommand: (label) => menu.push(label) && menu.length,
-    timers, delays, ticks, posted, loader, menu, saved, serverPage,
+    timers, delays, ticks, posted, loader, saved, serverPage,
     result: null
   };
   sandbox.window = sandbox;
-  sandbox.unsafeWindow = sandbox;
   sandbox.MOD = {
     pages: (d) => `<span class="pages">${Array.from({ length: d.pages }, (_, i) =>
       `<span id="page_${i + 1}" class="page">${i + 1}</span>`).join("")}</span>`
@@ -175,18 +168,6 @@ vm.runInNewContext(`
 `, off);
 assert.deepEqual(off.result.posted, [], "выключенная правка не ходит за страницами");
 assert.equal(off.MOD.pages, nativePages, "выключенная правка не подменяет MOD.pages");
-assert.deepEqual(off.menu, [
-  "✔ Бой не зависает · эксперимент",
-  "✔ Маршрут не обрывается · эксперимент",
-  "✔ Автоход без задержки · эксперимент",
-  "✔ Связь не обрывается · эксперимент",
-  "✔ Таймеры не забивают очередь · эксперимент",
-  "✔ Лог боя не съезжает · эксперимент",
-  "✘ Длинные списки · эксперимент",
-  "✔ Перевод из меню ника",
-  "✘ Перестановка боевых комплектов · эксперимент"
-],
-  "меню показывает состояние каждой правки");
 
 // Маршрут ждёт только остаток до next_turn_ms, а не следующий секундный тик.
 const route = game({ settings: {

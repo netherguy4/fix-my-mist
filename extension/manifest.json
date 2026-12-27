@@ -1,0 +1,58 @@
+{
+  "manifest_version": 3,
+  "name": "Fix My Mist",
+  "description": "Исправления для браузерной игры Mist: бой не зависает, маршруты и связь не обрываются, до 10 страниц списка сразу.",
+  "version": "2.0.0",
+  "minimum_chrome_version": "111",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "Fix My Mist",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://mist-game.ru/*",
+        "https://www.mist-game.ru/*",
+        "https://world.mist-game.ru/*"
+      ],
+      "js": [
+        "fix-my-mist.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://mist-game.ru/*",
+        "https://www.mist-game.ru/*",
+        "https://world.mist-game.ru/*"
+      ],
+      "js": [
+        "settings.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://templars-clan.online/*",
+        "https://www.templars-clan.online/*"
+      ],
+      "js": [
+        "clan-site.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}

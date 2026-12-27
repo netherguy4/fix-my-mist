@@ -1,2 +1,3 @@
 .mirror/
 .playwright-cli/
+dist/

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Fix My Mist</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>Fix My Mist</h1>
+    <span id="version"></span>
+  </header>
+  <p id="no-game" hidden>Откройте вкладку с Mist, чтобы менять настройки. Если она уже открыта, обновите её.</p>
+  <form id="fixes" hidden></form>
+  <footer id="apply" hidden>
+    <button id="reload" type="button">Перезагрузить игру</button>
+    <p>Изменения начнут действовать после перезагрузки.</p>
+  </footer>
+  <script src="fixes.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
