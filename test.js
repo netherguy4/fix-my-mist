@@ -35,7 +35,7 @@ function game({ rendered = false, store, intf, settings = {} } = {}) {
     document: {
       addEventListener() {},
       createElement: () => ({}),
-      documentElement: { appendChild() {} },
+      documentElement: { appendChild() {}, dataset: {} },
       getElementById: () => loader,
       querySelector: (sel) => (sel === ".page" && rendered ? {} : null)
     },
@@ -724,6 +724,7 @@ function kitsGame({ ranged = false, sharedLeft = false, twoHanded = false, witho
   const listeners = [];
   let css = "";
   sandbox.document.documentElement = {
+    dataset: {},
     classList: { toggle: (name, force) => { if (force) classes.add(name); else classes.delete(name); return force; } },
     appendChild: (node) => { css += node.textContent; }
   };

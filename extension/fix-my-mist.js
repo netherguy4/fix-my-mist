@@ -1,4 +1,14 @@
-(() => {
+((startFixMyMist) => {
+  const storeCopy = "fix-my-mist:store-copy";
+  const fromStore = document.documentElement.dataset.fixMyMistCopy === "store";
+  if (fromStore) localStorage.setItem(storeCopy, "");
+  if (fromStore || localStorage.getItem(storeCopy) === null) startFixMyMist();
+  else document.addEventListener("DOMContentLoaded", () => {
+    if (window.fixMyMistRunning) return;
+    localStorage.removeItem(storeCopy);
+    startFixMyMist();
+  });
+})(() => {
   "use strict";
 
   if (window.fixMyMistRunning) return;
@@ -1112,4 +1122,4 @@
       console.error("[Fix My Mist] " + fix.id, error);
     }
   }
-})();
+});
