@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fix My Mist
 // @namespace    https://github.com/netherguy4/fix-my-mist
-// @version      1.6.1
+// @version      1.7.0
 // @description  Исправления для Mist: бой не зависает, маршруты не обрываются, автоход не тормозит, связь не обрывается, таймеры не забивают очередь запросов, длинные списки показываются целиком, лог боя не съезжает под поле, перевод червонных из меню ника, перестановка боевых комплектов одной кнопкой.
 // @author       nether
 // @match        https://mist-game.ru/*
@@ -33,6 +33,7 @@
       const request = event.data;
       if (!request || request.type !== "mist-clan:check-extension" || request.slug !== "fix-my-mist") return;
       if (typeof request.requestId !== "string" || request.requestId.length > 64 || typeof GM_info === "undefined") return;
+      if (page.document?.documentElement?.hasAttribute("data-fix-my-mist-extension")) return;
       page.postMessage({
         type: "mist-clan:extension-status",
         requestId: request.requestId,
@@ -44,7 +45,42 @@
     return;
   }
 
+  if (page.fixMyMistRunning) return;
+  page.fixMyMistRunning = true;
+
   const SETTING = "fix-my-mist:";
+
+  const MOVED = 'mist-extension-notice:fix-my-mist';
+
+  function offerExtension() {
+    if (page.document.documentElement.hasAttribute('data-fix-my-mist-extension')) return;
+    let stack = page.document.querySelector('#mist-extension-notices');
+    if (!stack) {
+      stack = page.document.createElement('div');
+      stack.id = 'mist-extension-notices';
+      stack.style.cssText = 'position:fixed;right:12px;bottom:44px;z-index:10000;display:grid;gap:8px;width:300px';
+      page.document.body.append(stack);
+    }
+    const card = page.document.createElement('section');
+    card.setAttribute('aria-label', 'Fix My Mist');
+    card.style.cssText = 'padding:12px;border:2px solid #69472e;background:#f1e8c9;color:#4a2f1b;'
+      + 'font:13px/1.4 Tahoma,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.5)';
+    card.innerHTML = `<b>Fix My Mist теперь расширение</b>
+      <p style="margin:6px 0 10px">Старый скрипт больше не обновляется. После установки расширения он отключится сам, настройки сохранятся.</p>
+      <a href="https://templars-clan.online/extensions/fix-my-mist" target="_blank" rel="noopener"
+        style="display:inline-block;padding:6px 10px;background:#0f6675;color:#fff;text-decoration:none">Перейти к установке</a>
+      <button type="button" style="margin-left:8px;padding:6px;border:0;background:none;color:#7a5a3c;font:inherit;text-decoration:underline;cursor:pointer">Скрыть на 3 дня</button>`;
+    card.querySelector('button').addEventListener('click', () => {
+      localStorage.setItem(MOVED, String(Date.now() + 3 * 24 * 60 * 60 * 1000));
+      card.remove();
+    });
+    stack.append(card);
+  }
+
+  const supported = /Chrome\/|Firefox\//.test(navigator.userAgent);
+  if (supported && page.top === page.self && Date.now() > Number(page.localStorage.getItem(MOVED))) {
+    page.addEventListener('load', () => setTimeout(offerExtension, 3000));
+  }
 
   // Правки включены по умолчанию: выключение — осознанный выбор, и он
   // переживает обновление скрипта, потому что лежит в localStorage игры.

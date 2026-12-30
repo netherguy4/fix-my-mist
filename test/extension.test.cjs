@@ -9,7 +9,9 @@ const root = join(__dirname, '..');
 const built = join(root, 'dist', 'chrome');
 execFileSync(process.execPath, [join(root, 'build.mjs')]);
 const read = (name) => readFileSync(join(built, name), 'utf8');
+const script = readFileSync(join(root, 'fix-my-mist.user.js'), 'utf8');
 const manifest = JSON.parse(read('manifest.json'));
+const { version } = manifest;
 
 test('список правок для окошка совпадает с кодом', () => {
   const fixes = runInNewContext(`${read('fixes.js')};FIXES`);
@@ -32,4 +34,28 @@ test('расширение не просит разрешений и содер�
   const files = manifest.content_scripts.flatMap((entry) => entry.js)
     .concat(manifest.action.default_popup, Object.values(manifest.icons));
   for (const file of files) assert.ok(existsSync(join(built, file)), file);
+});
+
+test('на сайте клана отвечает расширение, а скрипт рядом с ним молчит', () => {
+  const origin = 'https://templars-clan.online';
+  const listeners = [];
+  const replies = [];
+  const attributes = new Set();
+  const documentElement = {
+    setAttribute: (name) => attributes.add(name),
+    hasAttribute: (name) => attributes.has(name)
+  };
+  const page = {
+    document: { documentElement },
+    addEventListener: (type, listener) => listeners.push(listener),
+    postMessage: (data) => replies.push(data)
+  };
+  const shared = { window: page, document: page.document, location: { origin } };
+  runInNewContext(script, { ...shared, unsafeWindow: page, GM_info: { script: { version }, scriptHandler: 'Tampermonkey' } });
+  runInNewContext(read('clan-site.js'), { ...shared, chrome: { runtime: { getManifest: () => manifest } } });
+  const data = { type: 'mist-clan:check-extension', slug: 'fix-my-mist', requestId: 'test' };
+  for (const listener of listeners) listener({ data, source: page, origin });
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].manager, 'Расширение');
+  assert.equal(replies[0].version, version);
 });
