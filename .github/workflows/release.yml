@@ -1,0 +1,134 @@
+name: Публикация в магазины
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Проверка версии
+        run: |
+          version=$(node -p 'require("./extension/manifest.json").version')
+          test "v$version" = "${GITHUB_REF_NAME%-check}"
+      - run: node build.mjs
+      - run: node test.js
+      - run: node --test test/*.cjs
+      - run: git archive --format=zip -o dist/source.zip HEAD BUILD.md build.mjs extension
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: dist/*.zip
+
+  chrome:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: stores
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+      - id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77
+        with:
+          workload_identity_provider: projects/306558426450/locations/global/workloadIdentityPools/mist-releases/providers/github
+          service_account: mist-store-publisher@mist-extensions.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          create_credentials_file: false
+      - run: node publish-chrome.mjs "${{ endsWith(github.ref_name, '-check') && '--check' || 'fix-my-mist-chrome.zip' }}"
+        env:
+          CWS_TOKEN: ${{ steps.google.outputs.access_token }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          CWS_ITEM_ID: jdlnagodcoblcpcahkhbeidfcioalkek
+
+  firefox:
+    needs: build
+    if: "!endsWith(github.ref_name, '-check')"
+    runs-on: ubuntu-latest
+    environment: stores
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [listed, unlisted]
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+      - run: unzip -q fix-my-mist-firefox.zip -d firefox
+      - name: Версия для установки с сайта
+        if: matrix.channel == 'unlisted'
+        run: |
+          unzip -q source.zip -d source
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          for (const path of ['firefox/manifest.json', 'source/extension/manifest.json']) {
+            const manifest = JSON.parse(readFileSync(path, 'utf8'));
+            const parts = manifest.version.split('.').map(Number);
+            let i = parts.length - 1;
+            while (i >= 0 && !parts[i]) i--;
+            if (i < 0) throw new Error('Нулевая версия');
+            parts[i]--;
+            while (parts.length < 4) parts.push(0);
+            for (let j = i + 1; j < 4; j++) parts[j] = 65535;
+            manifest.version = parts.join('.');
+            writeFileSync(path, JSON.stringify(manifest, null, 2) + '\n');
+          }
+          JS
+          (cd source && zip -qr ../source.zip .)
+      - name: Подпись Mozilla
+        run: >-
+          npx --yes web-ext@10.10.0 sign --channel ${{ matrix.channel }}
+          --approval-timeout ${{ matrix.channel == 'listed' && '0' || '1200000' }}
+          --source-dir firefox --artifacts-dir signed --upload-source-code source.zip
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_API_SECRET }}
+      - uses: actions/upload-artifact@v7
+        if: matrix.channel == 'unlisted'
+        with:
+          name: signed
+          path: signed/*.xpi
+          if-no-files-found: error
+
+  site:
+    needs: [build, firefox]
+    if: always() && !cancelled() && needs.build.result == 'success' && !endsWith(github.ref_name, '-check')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed
+      - name: Файлы для сайта
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv -- *.xpi fix-my-mist-firefox.xpi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Fix My Mist ${GITHUB_REF_NAME#v}" --notes "Архив для ручной установки в Chrome, Edge и Яндекс Браузере. Инструкция: https://templars-clan.online/extensions/fix-my-mist#install" fix-my-mist-chrome.zip fix-my-mist-firefox.xpi

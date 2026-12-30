@@ -1,12 +1,12 @@
 #!/bin/bash
-# Проверить, собрать, закоммитить, запушить. Архивы в магазины загружаются вручную.
-set -e
+set -euo pipefail
 cd "$(dirname "$0")"
-
+node build.mjs
 node test.js
 node --test test/*.cjs
-node build.mjs
-git add -A
-git diff --cached --quiet || git commit -q -m "${1:-обновление правок}"
-git push
-echo "архивы для магазинов: $PWD/dist"
+git diff --quiet && git diff --cached --quiet || { echo "Сначала закоммитьте изменения выпуска"; exit 1; }
+tag="v$(node -p 'require("./extension/manifest.json").version')"
+git fetch origin main
+git merge-base --is-ancestor origin/main HEAD
+git tag "$tag"
+git push --atomic origin HEAD:main "refs/tags/$tag"

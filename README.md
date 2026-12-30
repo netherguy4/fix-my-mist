@@ -174,8 +174,17 @@ Chrome 111 или новее. В Firefox 142 и новее: `about:debugging` �
 `node --test test/*.cjs` проверяет сборку и ответ сайту клана.
 
 Публикация: поднять `version` в `extension/manifest.json`, затем
-`./publish.sh "что изменилось"`. Архивы `dist/fix-my-mist-chrome.zip` и
-`dist/fix-my-mist-firefox.zip` загружаются в магазины вручную.
+`./publish.sh` проверяет закоммиченный выпуск и отправляет в main вместе с тегом
+`v<версия>`. Тег запускает GitHub Actions. Chrome Web Store получает ZIP,
+а Mozilla получает сборку для магазина и отдельную сборку для сайта с меньшим
+номером версии. GitHub Release появляется после подписи XPI для сайта.
+Если подпись занимает больше 20 минут, проверьте статус версии в кабинете Mozilla
+и скачайте одобренный файл вручную. Тег с суффиксом `-check` проверяет
+сборку и доступ к Chrome без отправки в магазины.
+
+В окружении `stores` нужны секреты `AMO_API_KEY`, `AMO_API_SECRET` и переменная
+`CWS_PUBLISHER_ID`. Для Chrome используется GitHub OIDC через Google Workload
+Identity Federation. Доступ ограничен workflow выпуска и тегами версий.
 
 ### Юзерскрипт
 
